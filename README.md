@@ -1,52 +1,52 @@
-# Yubi Problem 3 — Adversarial Market-Making Agent
+# Yubi Problem 3 – Adversarial Market-maker
 
-An event-driven, deterministic market-making agent that adjusts its reservation price and spread using lagged order flow, short-horizon price changes, volatility, and inventory. It is designed to keep quoting through ordinary conditions while reducing exposure when order flow turns toxic.
+A market-maker that incorporates delayed flow, near-term price, volatility and inventory information to dynamically set a reservation price and spread. It continues to quote in normal market conditions and de-risks in the presence of bad flow.
 
-## Run
+## Execution
 
-Requires Python 3.12.16 (standard library only). Run one complete sample episode:
+Python 3.12.16 (using standard library only) is required. Execute a single episode:
 
 ```powershell
 python -m src.main --ticks 10000 --seed 7 --regime mixed
 ```
 
-Run the paired baseline benchmark (30 seeds, three regimes):
+Execute the seeded double comparison (30 seeds, 3 regimes):
 
 ```powershell
 python -m src.main --benchmark --ticks 10000 --seeds 30
 ```
 
-Run the invariant and edge-case suite:
+Execute the invariance and edge case test:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Container execution:
+Execution environment:
 
 ```powershell
 docker build -t yubi-mm .
 docker run --rm yubi-mm
 ```
 
-The container uses Python 3.12.16 on Debian Bookworm; the implementation has no third-party runtime dependencies.
+This is a Debian Bookworm Docker container which runs Python 3.12.16. There are no external execution dependencies.
 
 ## Design
 
-1. The simulator exposes the current mid, volatility estimate, and **previously observed** signed flow to the policy. Current incoming flow is hidden until after quotes are posted, preventing look-ahead.
-2. The policy updates EWMA flow and return signals and forms a reservation price: current mid + flow signal + short trend − inventory skew.
-3. The half-spread widens with volatility and the magnitude of flow. The bid and ask sizes are independently clipped so inventory cannot exceed ±20 units.
-4. A seeded event simulator generates noise and informed flow, executes fills, applies post-trade price impact, and reports marked P&L, drawdown, inventory, fills, and signed 10-tick adverse-selection cost.
-5. A fixed-spread policy runs against identical seeds and market paths for a paired comparison.
+1. The simulator provides the policy with real-time mid-price, volatility and historic flow polarity. Live flow is not available to the policy until after quotes have been made to avoid look-ahead.
+2. The policy refines flow and returns and derives a reservation price (mid + flow signal + short term price trend - inventory polarity).
+3. Spread is scaled by volatility and flow. Bid and ask quantities are separately limited to ensure inventory remains within [-20, 20].
+4. A seeded event generator produces random and knowledgeable flow. Fills are executed and then subject to post-execution price impact. It collates and outputs notable P&L, drawdown, inventory, fills and net 10-tick adverse selection costs.
+5. A constant spread policy is executed using the same seeds and market realisations for comparison purposes.
 
-## Layout
+## Structure
 
-- `src/strategy.py`: adaptive policy and fixed-spread comparator
-- `src/simulator.py`: seeded market, execution, and paired metrics
-- `src/model.py`: typed event, quote, fill, and inventory records
-- `tests/`: strategy and simulation invariants
-- `SUBMISSION.md`: concise engineering defense and measured results
+- `src/strategy.py` – dynamic and constant spread policies
+- `src/simulator.py` – seeded market, execution and double comparison
+- `src/model.py` – event, quote, fill and inventory data structures
+- `tests/` – policy and simulator invariance tests
+- `SUBMISSION.md` – succinct technical justification and analysis
 
-## Scope and assumptions
+## Extent and underlying principles
 
-This is a research simulator, not a live exchange connector or investment recommendation. It models one instrument, one unit per execution opportunity, simplified market impact, and no fees, queue priority, latency, partial fills, or capital charges. Reported P&L is in synthetic price-times-unit terms and must not be read as a forecast. The agent and simulator are deliberately modular so exchange-specific execution and fee models can be added without changing the policy interface.
+Whilst this is an investigatory simulator, it is neither a live market interface nor financial advice. It focuses on one asset type and assumes one asset can be executed per opportunity. Simplified price impact is used. There are no transaction costs, market-maker priority, latency, partial fills or cash costs. Synthetic price-asset P&L is analysed but this should not be treated as predictive. The policy and simulator have been constructed to allow bespoke market execution and cost mechanisms to be incorporated, without affecting policy design.
