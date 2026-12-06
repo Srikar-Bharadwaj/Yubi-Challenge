@@ -1,52 +1,57 @@
-# Yubi Problem 3 – Adversarial Market-maker
+# Problem 3 – Adversarial Market-Making Agent
 
-A market-maker that incorporates delayed flow, near-term price, volatility and inventory information to dynamically set a reservation price and spread. It continues to quote in normal market conditions and de-risks in the presence of bad flow.
+An inventory-conscious market maker utilises past order flow and price data to infer near-term fair price. It varies its spread according to volatility and flow toxicity and has a maximum position. There is a deterministic market simulator, a static spread strategy and dual seeding functionality. Invariance checks are also provided.
 
-## Execution
+## Run
 
-Python 3.12.16 (using standard library only) is required. Execute a single episode:
+Python 3.12.16 is required and only the standard library is used. Execute a 10,000-tick simulation:
 
 ```powershell
 python -m src.main --ticks 10000 --seed 7 --regime mixed
 ```
 
-Execute the seeded double comparison (30 seeds, 3 regimes):
+Dual seed the benchmark for 30 seeds for all regimes. Results comprise comparative P&L and associated ~95% confidence intervals, win rate, quote latency quantiles and fill count:
 
 ```powershell
 python -m src.main --benchmark --ticks 10000 --seeds 30
 ```
 
-Execute the invariance and edge case test:
+To filter regimes and/or set the number of latency samples:
+
+```powershell
+python -m src.main --benchmark --ticks 10000 --seeds 30 --regimes normal toxic --latency-samples 10000
+```
+
+Execute the invariance and extreme case analysis:
 
 ```powershell
 python -m unittest discover -s tests -v
 ```
 
-Execution environment:
+Construct and execute a seeded container:
 
 ```powershell
 docker build -t yubi-mm .
 docker run --rm yubi-mm
 ```
 
-This is a Debian Bookworm Docker container which runs Python 3.12.16. There are no external execution dependencies.
-
 ## Design
 
-1. The simulator provides the policy with real-time mid-price, volatility and historic flow polarity. Live flow is not available to the policy until after quotes have been made to avoid look-ahead.
-2. The policy refines flow and returns and derives a reservation price (mid + flow signal + short term price trend - inventory polarity).
-3. Spread is scaled by volatility and flow. Bid and ask quantities are separately limited to ensure inventory remains within [-20, 20].
-4. A seeded event generator produces random and knowledgeable flow. Fills are executed and then subject to post-execution price impact. It collates and outputs notable P&L, drawdown, inventory, fills and net 10-tick adverse selection costs.
-5. A constant spread policy is executed using the same seeds and market realisations for comparison purposes.
+1. Policy variables are current mid price, volatility and past signed flow. Post-quoting, the current aggressor side is revealed.
+2. Reserve price is derived from mid, flow EWMA, return EWMA and inventory via: mid + 0.11×flow EWMA + 0.35×return EWMA − 0.012×inventory.
+3. Spread is equal to the truncated value of 0.025 + 1.8×volatility + 0.16×truncated absolute flow EWMA. Bid and ask sizes are each restricted by the ±20 inventory bound.
+4. A seeded, static market log is synthesised for strategy execution. Distinct seeded number generators are used to introduce market and fill randomness. Consequently, both strategies experience the same market log and tick-wise fill randomness.
+5. Dual seeding strategy has constant 0.08 spread and matching inventory bound. Recorded results are adjusted P&L, inventory, drawdown, fill markout, dual seeding P&L variability and quote latency.
 
-## Structure
+## Project structure
 
-- `src/strategy.py` – dynamic and constant spread policies
-- `src/simulator.py` – seeded market, execution and double comparison
-- `src/model.py` – event, quote, fill and inventory data structures
-- `tests/` – policy and simulator invariance tests
-- `SUBMISSION.md` – succinct technical justification and analysis
+- `src/model.py` – validate market information, quotes, fills and inventory
+- `src/strategy.py` – dynamic market maker and static spread strategy
+- `src/simulator.py` – seeded market log, re-execution, dual seeding and latency analysis
+- `src/main.py` – single command line simulation and benchmark functionality
+- `tests/` – test system settings, inputs, quotes, inventory, dual seeding and reproducibility
+- `SUBMISSION.md` – technical argumentation and benchmark analysis
 
-## Extent and underlying principles
+## Assumptions and constraints
 
-Whilst this is an investigatory simulator, it is neither a live market interface nor financial advice. It focuses on one asset type and assumes one asset can be executed per opportunity. Simplified price impact is used. There are no transaction costs, market-maker priority, latency, partial fills or cash costs. Synthetic price-asset P&L is analysed but this should not be treated as predictive. The policy and simulator have been constructed to allow bespoke market execution and cost mechanisms to be incorporated, without affecting policy design.
+This is a non-live market simulation and is not a trading system or financial advice tool. It relates to a single asset. Single unit fills are assumed. Basic smart and random flow is simulated. Price effects from trades are analysed. However, transaction costs, waiting time in a queue, partial fills, multi-layer books, seed time for cancelling orders, capital and self-market influence are not considered. P&L is expressed in artificial price units and so must not be viewed as indicative of real market performance. An appropriate market or tournament interface adaptor would also have to be integrated to connect to an external system.

@@ -1,58 +1,57 @@
-# Problem 3 – Adversarial Market-maker
+# Problem 3 – Adversarial Market maker
 
-**Name:** M Srikar Bharadwaj
+**Candidate:** M Srikar Bharadwaj
 
-**College and College Roll No.:** Vellore Institute of Technology (VIT), Vellore | 23BCI0060
+**College and enrolment number:** Vellore Institute of Technology (VIT), Vellore | 23BCI0060
 
-**GitHub:** Please insert public or review-able [GitHub link](https://github.com/Srikar-Bharadwaj/Yubi-Challenge) prior to submitting. Currently, this is a local-only repo.
+**Code repository:** [https://github.com/Srikar-Bharadwaj/Yubi-Challenge](https://github.com/Srikar-Bharadwaj/Yubi-Challenge)
 
-**Commit hash:** Please also submit a static commit hash for review. The commit hash for this local version is included in the final submission.
+**Current code hash:** `931f5c3d1b501034967dcd33f81f8b836713fcae`
 
 ## 1. Problem
 
-Create bid and ask, whilst managing inventory and mitigating adverse selection. Informed flow may indicate a quote is outdated and that the maker is facing an imminent price movement.
+Spread is realised through quoting and managing inventory. A quote can quickly become outdated if informed flow arrives and the price subsequently moves in the opposite direction to the market maker.
 
-## 2. Solution and application
+## 2. Approach and application
 
-Given market data, the agent infers near-term trend and places a bid-ask. Sizes are influenced by inventory. Further, in high volatility and/or in the presence of unidirectional toxic flow, the bid-ask is expanded. The agent’s price is dynamically updated according to inferred trend and inventory. Simplicity is maintained to allow connection to a venue adapter. Furthermore, the agent logic may be reviewed.
+The policy accesses current market mid, volatility and signed flow. It predicts future value, and alters its price in accordance with this and inventory. Spread is expanded with increasing volatility and/or flow toxicity. The policy also restricts order sizes to within inventory limits. A policy with a static spread provides a simple reference point.
 
-Whilst a simple EWMA indicator is quick, deterministic and reviewable, it is less powerful than a learned order book solution. A static spread market-maker offers a clear bid-ask reference.
+Whilst being simple and auditable, the EWMA mechanism has reduced information about the order book in comparison to a modelling approach. Policies can respond in constant time to market data.
 
 ## 3. Interface
 
-No user interface is available for this execution agent. The command line interface outputs JSON data relating to either benchmark or episode information. It also accepts seed, ticks, regime and dual-seed parameters.
+No user interface exists. The command line interface executes a test run or head-to-head comparison and outputs statistics in JSON format. It accepts inputs for seed, number of ticks, regime, benchmark seed quantity and sample size for latency.
 
-## 4. Design and technology
+## 4. Architecture and approach
 
-Pure Python 3.12 libraries are used. `MarketEvent` and `Quote` are non-modifiable. `Inventory` manages cash and position. No simulation is relied upon. Given mid price `m t`, delayed signed flow `f t`, return `r t` and inventory `q t`, the agent’s price is equal to `m t + 0.11f t + 0.35r t - 0.012q t`. Post addition of base spread, volatility and flow magnitude, the bid-ask spread is restricted to [0.01, 0.40]. Further, bid and ask sizes are individually restricted to within ±20 of inventory.
+Pure Python 3.12.16. Immutable data classes for `MarketEvent`, `MarketTick`, `Quote` and `Fill` delimit policy and execution. `Inventory` manages money and position. Price (`m_t`) plus end flow (`f_t`) EWMA, return (`r_t`) EWMA and inventory (`q_t`) are used by the policy to calculate price as `m_t + 0.11f_t + 0.35r_t - 0.012q_t`. Spread is calculated as `clip(0.025 + 1.8 × volatility + 0.16 × min(|f_t|, 1), 0.01, 0.40)`, where `clip()` forces a value within the given minimum and maximum. Bid and ask sizes are each limited to a maximum of 2. Inventory too is restricted to -20 to +20. Exposure-increasing quotes are disabled at these extremes, which represent maximum exposure.
 
-Quotes are placed by the simulator, without disclosing immediate aggressor flow direction. Seed randomness and informed flow are then introduced. Execution and price impact are subsequently applied. This ensures that the agent does not have foreknowledge of the trade it will execute.
+## 5. Testing, parallelism and boundary scenarios
 
-## 5. Properties, thread-safety and boundary conditions
+- Quote prices are always positive. Ask prices are greater than bid. Sizes are non-negative integers.
+- Position is maintained within -20 to +20. Exposure-increasing quotes are disabled at extremes due to maximum exposure.
+- Misconfiguration, invalid market data, fills, inventory types, and unordered events are rejected.
+- Identical seed produces identical market tape and outcomes. Test runs are stateless.
+- Twenty tests cover configuration and input errors, quote and inventory boundaries, accounting overflow, paired paths, and reproducibility.
 
-- Inventory is always within [-20, 20]. At boundary values, the element of flow which increases exposure is switched off.
-- Identical seeds and parameters result in identical outcomes.
-- Incorrect prices and/or inputs, negative volatility, undefined regimes and insufficient episode length all trigger rapid error responses.
-- Flow and volatility both influence bid and ask in like fashion. Inventory is further used to influence the agent’s price to incentivise position unwinding.
-- Independent episodes do not share volatile state and can thus be threaded, using seed variation for separation.
-- The test harness verifies properties, erroneous input and bid-ask behaviour in relation to inventory and toxic flow.
+## 6. Testing and performance
 
-## 6. Benchmarking and performance
+Paired synthetic runs used seeds 0-29, 10,000 ticks per seed and regime, initial mid 100, one-unit fills, and a fixed 0.08 half-spread baseline. Fees, queue priority, latency, and capital costs are excluded. P&L is synthetic price-times-units. Values are mean ± SD; intervals are approximate 95% normal CIs of paired seed-level adaptive-minus-baseline P&L.
 
-Dual simulated episodes were run. 30 seeds (numbered 0-29) were used. Each seed was run for 10,000 ticks in both normal and toxic regimes. An adaptive agent was compared with a static spread market-maker, with 0.08 as the static half-spread. Python 3.12.16, standard libraries were used. Single-threaded. Initial mid price was set to 100. Single unit fills were executed. No costs, priority in a queue or latency was applied. Average profit and loss (P&L) and price units were analysed.
+| Regime | Adaptive P&L | Fixed P&L | Difference (approx. 95% CI) | Max drawdown (Adaptive / Fixed) |
+|---|---:|---:|---:|---:|
+| Normal | 459.88 ± 28.50 | 245.40 ± 78.79 | 214.48 (188.59, 240.36) | 12.09 / 53.21 |
+| Toxic | 610.19 ± 73.25 | -61.79 ± 156.87 | 671.98 (629.05, 714.91) | 39.67 / 258.54 |
+| Mixed | 501.00 ± 39.72 | 195.21 ± 80.40 | 305.79 (279.18, 332.39) | 23.08 / 90.54 |
 
-| Regime | Adaptive P&L (mean ± SD) | Fixed P&L (mean ± SD) | Adaptive mean inventory absolute value | Mean maximum drawdown (Adaptive / Fixed) |
-| --- | --- | --- | --- | --- |
-| Normal | 453.15 ± 32.49 | 205.10 ± 72.47 | 3.46 | 12.67 / 55.95 |
-| Toxic | 611.10 ± 78.15 | -12.58 ± 194.25 | 4.11 | 47.97 / 251.67 |
-| Mixed | 491.77 ± 50.56 | 137.19 ± 119.02 | 3.65 | 32.29 / 120.93 |
+Across all 30 seeds, the adaptive policy outperformed the benchmark in each regime. Neither policy exceeded position limits. Average absolute inventory was 3.34, 3.96 and 3.56 units for normal, toxic and mixed regimes respectively. Positive values denote unfavourable adverse selection. Over 10 ticks, the adaptive and fixed policies had adverse selection of 0.01415 vs 0.01381, 0.08003 vs 0.08400 and 0.03020 vs 0.03580 for normal, toxic and mixed regimes. Slightly poorer markout is seen for the adaptive policy in the normal regime.
 
-Neither agent exceeded inventory boundaries. On average, the 10-tick adverse selection impact (a positive number indicates mid price movement unfavourable to the agent’s fill) for the adaptive and fixed agents was 0.0126 and 0.0131 respectively in the normal regime, 0.0777 and 0.0795 in toxic, and 0.0280 and 0.0342 in mixed. The 1.8 million policy ticks were executed in 7.647 seconds on the submission device (approximately 235,382 policy ticks per second). Processing speed depends on machine type. Please note that these results are from simulation and are not indicative of live market performance. They can be reproduced by entering `python -m src.main --benchmark --ticks 10000 --seeds 30`.
+On Python 3.12.16, 1.8 million policy ticks took 12.349 seconds (145,764 ticks/second). A separate 10,000-call profile on pre-generated normal-regime events measured adaptive p50/p95/p99 quote latency at 1.9/2.2/2.3 μs and baseline at 1.4/1.6/1.8 μs. These single-machine synthetic results are not live-market performance claims.
 
-## 7. Balancing Act and scalability
+## 7. Balancing act and scalability
 
-Per tick, processing is O(1). Path and markout data are stored in O(T) space. Where the event feed rate is multiplied by 10, Python object generation and tick/fill data dominates processing. Compilation of the event feed, live collation of data and limited markout storage can alleviate this. This initial version does not incorporate queue priority, multi-level books, order cancellation, exchange latency, costs or capital provision. Prior to drawing live market conclusions, it is essential that these elements are introduced.
+Policy decisions are O(1); retained tape and path data are O(T). At 10× event volume, Python allocation and path storage become bottlenecks; a compiled replayer and streaming statistics would help. The model omits queue position, multi-level books, cancellations, exchange latency, fees, and self-impact. A venue/tournament adapter and richer order-book replay are required before live use.
 
-## 8. AI utilisation history
+## 8. AI support
 
-OpenAI Codex was employed to both develop and hone the code and associated information. During initial simulator development, the agent was provided with future signed flow data at the point of placing quotes. This was erroneous as, in reality, a market-maker is unable to know trade aggressor flow direction. Subsequent re-engineering ensured that the agent could only access historical completed flow data. The benchmark follows this revised process. The test harness was successfully run following re-engineering.
+OpenAI Codex assisted with coding and documentation. Review found an early look-ahead flaw: current signed flow was visible before quoting. The simulator now exposes only completed flow and separates market randomness from policy execution; tests and paired benchmarks use this corrected ordering.
