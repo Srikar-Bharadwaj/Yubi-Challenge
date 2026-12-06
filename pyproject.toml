@@ -1,0 +1,9 @@
+[project]
+name = "yubi-adversarial-market-maker"
+version = "1.0.0"
+description = "Deterministic, inventory-aware market-making challenge submission"
+requires-python = "==3.12.16"
+dependencies = []
+
+[tool.ruff]
+line-length = 100
