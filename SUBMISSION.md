@@ -1,12 +1,12 @@
 # Problem 3 — Adversarial Market-Making Agent
 
-**Candidate Name:** [Full name]
+**Candidate Name:** M Srikar Bharadwaj
 
-**Institution & Roll Identifier:** [College | roll number]
+**Institution & Roll Identifier:** Vellore Institute of Technology (VIT), Vellore | 23BCI0060
 
-**GitHub Repository Link:** [Repository URL]
+**GitHub Repository Link:** [Add a public or reviewer-accessible URL before submission; current repository is local only]
 
-**Target Commit Hash:** [Commit SHA]
+**Target Commit Hash:** Provide the frozen SHA separately to the coordinator; the SHA for this local snapshot is in the final handoff.
 
 ## 1. Problem Definition
 
