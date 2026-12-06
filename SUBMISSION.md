@@ -6,7 +6,7 @@
 
 **Code repository:** [https://github.com/Srikar-Bharadwaj/Yubi-Challenge](https://github.com/Srikar-Bharadwaj/Yubi-Challenge)
 
-**Current code hash:** `931f5c3d1b501034967dcd33f81f8b836713fcae`
+**Current code hash:** `ee67ad854883ec57479f679460d8a7f30aa50647`
 
 ## 1. Problem
 
